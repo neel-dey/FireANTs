@@ -257,6 +257,29 @@ class TestMomentsRegistration2D:
         logger.info(f"Final Dice score: {dice_score:.3f}")
         assert dice_score > 0.98, f"Final Dice score ({dice_score:.3f}) is below threshold"
 
+    def test_half_turn(self):
+        """Test that a half turn of an object without symmetry is found."""
+        fixed_array = np.maximum(generate_2d_ellipse(axes=(40, 20), center=(0, 0), angle=np.pi/6),
+                                 generate_2d_ellipse(axes=(10, 10), center=(30, -10), angle=0))
+        moving_array = np.ascontiguousarray(fixed_array[::-1, ::-1])
+        fixed_batch = BatchedImages([Image(sitk.GetImageFromArray(fixed_array), device='cuda')])
+        moving_batch = BatchedImages([Image(sitk.GetImageFromArray(moving_array), device='cuda')])
+
+        reg = MomentsRegistration(
+            scale=1.0,
+            fixed_images=fixed_batch,
+            moving_images=moving_batch,
+            moments=2,
+            orientation='rot',
+            blur=False,
+            loss_type='mse'
+        )
+        reg.optimize()
+
+        dice_score = 1 - dice_loss(reg.evaluate(fixed_batch, moving_batch), fixed_batch(), reduce=False).mean()
+        logger.info(f"Final Dice score: {dice_score:.3f}")
+        assert dice_score > 0.98, f"Final Dice score ({dice_score:.3f}) is below threshold"
+
 class TestMomentsRegistration3D:
     """Test suite for 3D moments-based registration."""
     

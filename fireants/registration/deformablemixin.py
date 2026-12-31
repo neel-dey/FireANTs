@@ -131,7 +131,7 @@ class DeformableMixin:
             else:
                 itk_data = fixed_image.images[i].itk_image if not save_inverse else moving_image.images[i].itk_image
             # copy itk data
-            warp = sitk.GetImageFromArray(moved_disp)
+            warp = sitk.GetImageFromArray(moved_disp, isVector=True)
             warp.CopyInformation(itk_data)
             sitk.WriteImage(warp, savefile)
 

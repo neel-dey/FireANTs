@@ -102,7 +102,7 @@ class MomentsRegistration(AbstractRegistration):
         '''
         Find best determinant matrix for 2D
         '''
-        rot = [np.eye(2) for _ in range(2)]
+        rot = [np.eye(2), -np.eye(2)]
         antirot = [np.eye(2) for _ in range(2)]
         for i in range(2):
             antirot[i][i, i] = -1

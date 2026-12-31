@@ -282,6 +282,37 @@ class TestGreedyRegistration:
         assert rel_error_inv < 0.001, f"Inverse-warp composition error ({rel_error_inv:.6f}) exceeds threshold"
 
 
+def test_greedy_2d_warp_file(tmp_path):
+    """Test that the saved warp of a 2D registration is a 2D vector image that SimpleITK applies."""
+    y, x = np.mgrid[:64, :96].astype(np.float32)
+    blob = lambda cx, cy: sitk.GetImageFromArray(np.exp(-((x - cx)**2 + (y - cy)**2) / 128))
+    fixed_itk, moving_itk = blob(44, 30), blob(50, 34)
+    for itk in (fixed_itk, moving_itk):
+        itk.SetSpacing((0.8, 1.3))
+    fixed_batch = BatchedImages([Image(fixed_itk)])
+    moving_batch = BatchedImages([Image(moving_itk)])
+
+    reg = GreedyRegistration(
+        scales=[2, 1],
+        iterations=[50, 25],
+        fixed_images=fixed_batch,
+        moving_images=moving_batch,
+        loss_type='mse',
+        optimizer='Adam',
+        optimizer_lr=0.2,
+        progress_bar=False,
+    )
+    reg.optimize()
+    moved_array = reg.evaluate(fixed_batch, moving_batch).detach().squeeze().cpu().numpy()
+    reg.save_as_ants_transforms(str(tmp_path / "warp_field_greedy_2d.nii.gz"))
+
+    warp = sitk.ReadImage(str(tmp_path / "warp_field_greedy_2d.nii.gz"), sitk.sitkVectorFloat64)
+    assert warp.GetDimension() == 2 and warp.GetNumberOfComponentsPerPixel() == 2
+    sitk_array = sitk.GetArrayFromImage(sitk.Resample(moving_itk, fixed_itk, sitk.DisplacementFieldTransform(warp)))
+    abs_error = np.abs(sitk_array - moved_array).max()
+    logger.info(f"Largest absolute error: {abs_error:.6f}")
+    assert abs_error < 1e-3, f"Transform consistency check failed. Largest absolute error: {abs_error:.6f}"
+
 @pytest.fixture(scope="class")
 def syn_registration_results():
     """Fixture to compute and share SyN registration results across subtests."""
